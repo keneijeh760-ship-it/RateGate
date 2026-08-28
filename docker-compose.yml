@@ -1,0 +1,62 @@
+services:
+  gateway:
+    build: .
+    ports:
+      - '3000:3000'
+    environment:
+      PORT: 3000
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgres://rategate:rategate@postgres:5432/rategate
+      ROUTES_CONFIG: '[{"prefix":"/api/users","upstream":"http://users:4001"},{"prefix":"/api/orders","upstream":"http://orders:4002"}]'
+      DEFAULT_RATE_LIMIT: 100
+      RATE_LIMIT_WINDOW_MS: 60000
+      API_KEY_HEADER: X-API-Key
+      TIER_LIMITS: '{"default":100,"premium":500}'
+    depends_on:
+      redis:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      users:
+        condition: service_started
+      orders:
+        condition: service_started
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rategate
+      POSTGRES_PASSWORD: rategate
+      POSTGRES_DB: rategate
+    ports:
+      - '5432:5432'
+    volumes:
+      - ./scripts/seed.sql:/docker-entrypoint-initdb.d/seed.sql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U rategate -d rategate']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  users:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./services:/app
+    command: sh -c "npm install && npx tsx users/index.ts"
+    environment:
+      PORT: 4001
+
+  orders:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./services:/app
+    command: sh -c "npm install && npx tsx orders/index.ts"
+    environment:
+      PORT: 4002

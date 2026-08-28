@@ -1,0 +1,9 @@
+{
+  "name": "rategate-upstream",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "express": "^4.21.2",
+    "tsx": "^4.19.2"
+  }
+}
